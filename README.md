@@ -8,7 +8,7 @@ files; sellers apply for a store, publish products and track sales and
 earnings; admins moderate users, seller applications, products, orders,
 payments and reviews.
 
-- **Live server URL:** _to be added after deployment_ (Vercel)
+- **Live server URL:** https://assignment10-pixelmart-server.vercel.app (Vercel)
 - **Client:** Next.js app with BetterAuth (separate repo), default
   `http://localhost:3000`
 - **This server:** `http://localhost:5050`
