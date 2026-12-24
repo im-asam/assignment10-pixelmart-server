@@ -5,7 +5,6 @@ const { MongoClient } = require("mongodb");
 let client = null;
 let clientPromise = null;
 let indexesPromise = null;
-let lastIndexAttempt = 0;
 
 function getClient() {
   if (!process.env.MONGODB_URI) {
@@ -31,12 +30,10 @@ async function getDb() {
   }
   const db = connectedClient.db(dbName);
   // Create indexes once per process, in the background of the first call.
-  // On failure, retry at most once a minute instead of on every request.
-  if (!indexesPromise && Date.now() - lastIndexAttempt > 60 * 1000) {
-    lastIndexAttempt = Date.now();
+  if (!indexesPromise) {
     indexesPromise = ensureIndexes(db).catch((err) => {
       console.error("Index creation failed:", err.message);
-      indexesPromise = null;
+      indexesPromise = null; // allow a later retry
     });
   }
   return db;
