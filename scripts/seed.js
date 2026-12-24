@@ -377,10 +377,16 @@ async function main() {
   console.log("  admin@pixelmart.com  / Admin@123  (admin)");
   console.log("  seller@pixelmart.com / Seller@123 (seller)");
   console.log("  buyer@pixelmart.com  / Buyer@123  (buyer)");
-  process.exit(0);
+  return { ok: true };
 }
 
-main().catch((err) => {
-  console.error("Seed failed:", err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error("Seed failed:", err);
+      process.exit(1);
+    });
+}
+
+module.exports = { runSeed: main };
