@@ -41,6 +41,22 @@ app.get("/health", (req, res) => {
   res.json({ ok: true, status: "ok", service: "pixelmart-server" });
 });
 
+// One-time production seed, guarded by the shared auth secret header.
+// Lets the deployed server (which can reach MongoDB) seed demo data.
+app.post("/api/seed", async (req, res) => {
+  if (!process.env.BETTER_AUTH_SECRET || req.get("x-seed-secret") !== process.env.BETTER_AUTH_SECRET) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  try {
+    const { runSeed } = require("../scripts/seed");
+    const result = await runSeed();
+    res.json(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message || "Seed failed" });
+  }
+});
+
 // Public catalogue
 app.use("/api/categories", categoriesRoutes);
 app.use("/api/products", productsRoutes);
