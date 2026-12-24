@@ -103,32 +103,22 @@ const ORDERS = [
 ];
 
 async function signupUser(user) {
-  // BetterAuth rejects sign-ups without a matching Origin header, and its
-  // auth rate limit returns 429 after a few rapid sign-ups — retry those.
-  for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      const res = await fetch(`${CLIENT_URL}/api/auth/sign-up/email`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: CLIENT_URL },
-        body: JSON.stringify({ name: user.name, email: user.email, password: user.password }),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (res.ok) return "created";
-      const text = await res.text();
-      if (/exist|already/i.test(text)) return "exists";
-      if (res.status === 429) {
-        await new Promise((r) => setTimeout(r, 11000));
-        continue;
-      }
-      console.warn(`  signup ${user.email}: HTTP ${res.status} ${text.slice(0, 160)}`);
-      return "failed";
-    } catch (err) {
-      console.warn(`  signup ${user.email}: ${err.message} (is the client running at ${CLIENT_URL}?)`);
-      return "unreachable";
-    }
+  try {
+    const res = await fetch(`${CLIENT_URL}/api/auth/sign-up/email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: user.name, email: user.email, password: user.password }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (res.ok) return "created";
+    const text = await res.text();
+    if (/exist|already/i.test(text)) return "exists";
+    console.warn(`  signup ${user.email}: HTTP ${res.status} ${text.slice(0, 160)}`);
+    return "failed";
+  } catch (err) {
+    console.warn(`  signup ${user.email}: ${err.message} (is the client running at ${CLIENT_URL}?)`);
+    return "unreachable";
   }
-  console.warn(`  signup ${user.email}: still rate-limited after retries`);
-  return "failed";
 }
 
 async function main() {
@@ -377,16 +367,10 @@ async function main() {
   console.log("  admin@pixelmart.com  / Admin@123  (admin)");
   console.log("  seller@pixelmart.com / Seller@123 (seller)");
   console.log("  buyer@pixelmart.com  / Buyer@123  (buyer)");
-  return { ok: true };
+  process.exit(0);
 }
 
-if (require.main === module) {
-  main()
-    .then(() => process.exit(0))
-    .catch((err) => {
-      console.error("Seed failed:", err);
-      process.exit(1);
-    });
-}
-
-module.exports = { runSeed: main };
+main().catch((err) => {
+  console.error("Seed failed:", err);
+  process.exit(1);
+});
