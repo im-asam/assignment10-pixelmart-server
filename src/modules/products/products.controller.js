@@ -9,9 +9,11 @@ const {
   slugify,
 } = require("../../utils/helpers");
 
+// Price sorts use the effective (discounted) price customers actually pay,
+// computed in the aggregation pipeline below.
 const SORTS = {
-  "price-asc": { price: 1 },
-  "price-desc": { price: -1 },
+  "price-asc": { effectivePrice: 1, createdAt: -1 },
+  "price-desc": { effectivePrice: -1, createdAt: -1 },
   recent: { createdAt: -1 },
   "best-selling": { totalSales: -1 },
 };
@@ -48,7 +50,6 @@ async function listProducts(req, res, next) {
     if (maxPrice !== undefined && maxPrice !== "" && Number.isFinite(Number(maxPrice))) {
       priceFilter.$lte = Number(maxPrice);
     }
-    if (Object.keys(priceFilter).length) query.price = priceFilter;
     if (minRating !== undefined && minRating !== "" && Number.isFinite(Number(minRating))) {
       query.rating = { $gte: Number(minRating) };
     }
@@ -57,13 +58,29 @@ async function listProducts(req, res, next) {
     const { page, limit, skip } = parsePagination(req, 9);
     const db = await getDb();
     const coll = db.collection("products");
-    const total = await coll.countDocuments(query);
-    const products = await coll
-      .find(query)
-      .sort(SORTS[sort] || { createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .toArray();
+    const pipeline = [
+      { $match: query },
+      {
+        $addFields: {
+          effectivePrice: { $ifNull: ["$discountPrice", "$price"] },
+        },
+      },
+    ];
+    if (Object.keys(priceFilter).length) {
+      pipeline.push({ $match: { effectivePrice: priceFilter } });
+    }
+    pipeline.push(
+      { $sort: SORTS[sort] || { createdAt: -1 } },
+      {
+        $facet: {
+          data: [{ $skip: skip }, { $limit: limit }],
+          meta: [{ $count: "total" }],
+        },
+      },
+    );
+    const [result] = await coll.aggregate(pipeline).toArray();
+    const products = result.data;
+    const total = result.meta[0]?.total || 0;
     res.json({
       products: products.map((p) => sanitizeProduct(p)),
       ...pageMeta(total, page, limit),
